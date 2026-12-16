@@ -1,0 +1,156 @@
+## Basics first (very likely asked)
+
+- **AI:** making machines do tasks that normally need human intelligence.
+- **Agent:** something that perceives its environment through sensors and acts on it through actuators.
+- **Rational agent:** one that chooses the action expected to maximise its performance measure, given what it has perceived and knows.
+- **PEAS:** Performance, Environment, Actuators, Sensors. For the vacuum: clean rooms; rooms A and B; suck and move; location and dirt sensors.
+- **Agent types:** simple reflex, model-based reflex, goal-based, utility-based, learning.
+- **State space search:** defined by an initial state, actions, a transition model, a goal test and a path cost.
+
+## A1: Simple reflex vacuum cleaner
+
+**Idea:** act only on the current percept (where am I, is it dirty?), with no memory of the past.
+
+**Code:**
+- `rooms` is the environment, `location` is the agent's position and `cleaned` counts cleanings.
+- The loop runs 4 times (`range(1, 5)` gives 1 to 4).
+- If the room is dirty, SUCK. Otherwise move RIGHT from A, or LEFT from B.
+
+**Output:** SUCK, RIGHT, SUCK, LEFT. Both rooms end up clean.
+
+**Viva:**
+- *Why is it a simple reflex agent?* It uses condition-action rules on the current percept only.
+- *Limitation?* It keeps moving even after both rooms are clean, because it remembers nothing.
+- *Is `cleaned` memory?* No. It is only a counter and never affects a decision.
+- *If it starts in B?* SUCK, LEFT, SUCK, RIGHT.
+
+## A2: Model-based grid navigation
+
+**Idea:** the agent builds an internal map as it senses, and remembers where it has been.
+
+**Code:**
+- `world` is the real grid. `known` is the agent's map, `visited` holds explored cells and `route` is a stack.
+- It checks neighbours in the order Right, Down, Left, Up, and takes the first free, unvisited one.
+- At a dead end it pops the stack (backtracks).
+
+**Output:** it goes right, reaches a dead end at (1,3), backtracks to the start, then goes down and reaches the goal. The final path has 6 moves.
+
+**Viva:**
+- *Model-based vs simple reflex?* Model-based keeps internal state.
+- *Which search does this resemble?* Depth-first search with backtracking.
+- *Why is blocked cell (3,0) not listed?* It was never sensed. At (2,0) the agent found (2,1) first and stopped checking.
+- *Does it guarantee the shortest path?* No.
+
+## A3: A* for the 8-puzzle
+
+**Idea:** expand the state with the lowest **f(n) = g(n) + h(n)**, where g is the cost so far and h is the estimated cost to the goal.
+
+**Code:**
+- A state is a tuple of 9 numbers, with 0 as the blank.
+- `heuristic` adds each tile's row and column distance from its goal position (Manhattan distance).
+- `frontier` is a priority queue (`heapq`) of (f, g, state).
+- `cost` stores the best g found for each state, and `parent` is used to rebuild the path.
+- Outdated queue entries are skipped. New states are made by swapping the blank with a neighbour.
+
+**Output:** 2 moves. At the start, tiles 5 and 8 are each 1 step away, so h = 2.
+
+**Viva:**
+- *What is an admissible heuristic?* One that never overestimates the true cost. Manhattan distance is admissible.
+- *What is a consistent heuristic?* h(n) ≤ step cost + h(next state). Manhattan distance is consistent too.
+- *If h = 0?* A* becomes uniform-cost search, which here behaves like BFS in terms of path length.
+- *Another heuristic?* Number of misplaced tiles. Manhattan is usually better informed.
+- *Why tuples?* They are immutable and hashable, so they can be dictionary keys.
+- *Is every 8-puzzle solvable?* No. With this goal, the number of inversions (ignoring the blank) must be even.
+
+## A4: Tower of Hanoi using BFS
+
+**Idea:** treat each arrangement of disks as a state and search level by level.
+
+**Code:**
+- `start` and `goal` are tuples of three rods. The last item is the top disk.
+- The queue stores (state, moves so far).
+- All source and target pairs are tried. Empty sources and larger-on-smaller moves are rejected.
+- The state is converted to lists to change it, then back to tuples so it can go into `visited`.
+
+**Output:** 7 moves.
+
+**Viva:**
+- *Minimum moves for n disks?* 2ⁿ − 1, so 7 for 3 disks.
+- *Total states?* 3ⁿ = 27.
+- *Why BFS?* With equal move costs, it finds the fewest moves.
+- *Why `deque`?* `popleft()` is O(1), while `list.pop(0)` is O(n).
+- *For 4 disks?* Use `(4, 3, 2, 1)` in start and goal. It takes 15 moves.
+
+## B1: Robot path planning using BFS
+
+**Idea:** find the shortest path by exploring all cells 1 step away, then 2 steps, and so on.
+
+**Code:**
+- The queue holds whole paths, and `path[-1]` is the current cell.
+- A neighbour is added if it is inside the grid, not `#` and not visited.
+- It is marked visited when added, so it is never queued twice.
+- The path is drawn with `*`, keeping S and G.
+
+**Output:** a shortest path of 6 moves.
+
+**Viva:**
+- *Data structure?* A queue (FIFO).
+- *Is BFS informed?* No, it is uninformed and uses no heuristic.
+- *When is BFS optimal?* When all step costs are equal.
+- *Complexity?* O(b^d) time and space for branching factor b and depth d. On a graph, O(V + E).
+- *Main drawback?* High memory use.
+
+## B2: Maze solving using DFS
+
+**Idea:** go as deep as possible, then backtrack.
+
+**Code:**
+- `dfs(row, col)` returns False for outside the maze, a wall or a visited cell.
+- Otherwise it records the cell, and returns True if it is `G`.
+- It calls itself on the four neighbours. If all fail, it removes the cell from `path`.
+
+**Output:** the same exploration order as A2, ending in a 6-move path.
+
+**Viva:**
+- *Data structure?* A stack, here the recursion call stack.
+- *Is DFS optimal?* No. The path here happens to be shortest, but that is not guaranteed.
+- *Is it complete?* Yes on a finite grid with a visited set. It can fail on infinite spaces.
+- *Why `visited`?* To avoid loops.
+- *Space complexity?* O(bm) for tree search, where m is maximum depth. With a visited set it can grow to O(V).
+
+## B3: Rule-based chatbot
+
+**Idea:** match the input against fixed if-else rules.
+
+**Code:** `while True` keeps reading input. `.lower().strip()` removes case and extra spaces. `bye` breaks the loop. `in` checks whether a phrase appears anywhere in the message.
+
+**Viva:**
+- *Does it learn or understand?* No, it only matches patterns.
+- *Limitation?* `hi there` is not understood, because `hi` must match exactly. `hello!` works, because `hello` is checked with `in`.
+- *How to improve?* Add more rules, or use NLP or machine learning.
+- *A famous example?* ELIZA, by Joseph Weizenbaum.
+
+## B4: Number guessing agent
+
+**Idea:** binary search. Guess the middle and discard half the range.
+
+**Code:**
+- `low` and `high` hold the possible range, and `//` is integer division.
+- "higher" sets `low = guess + 1`. "lower" sets `high = guess - 1`.
+- Invalid input is not counted.
+- The `while ... else` part runs only if the range becomes empty without a `break`, meaning the feedback was inconsistent.
+
+**Output:** for 7, the guesses are 5, 8, 6, 7.
+
+**Viva:**
+- *Time complexity?* O(log n).
+- *Maximum guesses?* 4 for 1 to 10, and 7 for 1 to 100.
+- *Why is it an agent?* It acts (guesses), perceives (your feedback) and updates its internal state (the range).
+
+## Last-minute revision
+
+| Algorithm | Structure | Shortest path? |
+|---|---|---|
+| BFS | Queue | Yes, with equal costs |
+| DFS | Stack or recursion | No |
+| A* | Priority queue | Yes, with a suitable heuristic |
